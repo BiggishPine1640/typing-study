@@ -312,7 +312,7 @@
             background: var(--card);
             border: 1px solid var(--line);
             border-radius: 18px;
-            max-width: 680px;
+            max-width: 520px;
             width: 100%;
             padding: 26px;
             box-shadow: 0 30px 60px -20px rgba(0,0,0,.5)
@@ -322,6 +322,9 @@
         .md p { margin: 8px 0; color: var(--muted) }
         .md p b { color: var(--ink) }
         .md .btn { margin-top: 10px }
+        .md .input-group { margin: 12px 0 }
+        .md .input-group label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--muted) }
+        .md .input-group input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 16px Rubik,sans-serif }
 
         /* Stats cards */
         .sg { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 10px; margin: 12px 0 }
@@ -351,14 +354,15 @@
                 <p class="sub">הקלידו בלי להסתכל על המקלדת. לכל אצבע יש צבע משלה.</p>
             </div>
             <div class="hd">
-                <select class="btn" id="uSel" aria-label="משתמש"></select>
-                <button class="btn" id="uNew">משתמש חדש</button>
-                <button class="btn" id="sBtn">סטטיסטיקה</button>
-                <button class="btn" id="bHome">עמידת מוצא</button>
+                <button class="btn" id="bLogin">התחברות במייל</button>
+                <button class="btn" id="bLogout" style="display:none">התנתקות</button>
                 <div class="seg" role="group" aria-label="שפת המקלדת">
                     <button id="bHe" aria-pressed="true">עברית</button>
                     <button id="bEn" aria-pressed="false">English</button>
                 </div>
+            </div>
+            <div class="hd">
+                <span id="userDisplay" style="color:var(--muted); font-size:14px">אורח</span>
             </div>
         </header>
 
@@ -396,6 +400,26 @@
         <p class="note">הקלידו על מקלדת פיזית. אפשר להקליד גם אם המקלדת שלכם מוגדרת לשפה אחרת, כי האתר מזהה את המקש עצמו. Esc מתחיל את השיעור מחדש.</p>
     </div>
 
+    <!-- Login dialog -->
+    <div id="loginDlg" class="ov" role="dialog" aria-modal="true" aria-labelledby="loginT">
+        <div class="md">
+            <h2 id="loginT">התחברות במייל</h2>
+            <p>הכניסו כתובת מייל וסיסמה. ההתקדמות תשמר לחשבון הזה בדפדפן.</p>
+            <div class="input-group">
+                <label>כתובת מייל</label>
+                <input id="leMail" type="email" placeholder="שם@דומיין.com">
+            </div>
+            <div class="input-group">
+                <label>סיסמה</label>
+                <input id="lePass" type="password" placeholder="סיסמה">
+            </div>
+            <div class="btns">
+                <button class="btn p" id="leOk">התחברות / הרשמה</button>
+                <button class="btn" id="leCancel">ביטול</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Statistics dialog -->
     <div id="sDlg" class="ov" role="dialog" aria-modal="true" aria-labelledby="sT">
         <div class="md">
@@ -405,10 +429,10 @@
         </div>
     </div>
 
-    <!-- New user dialog -->
+    <!-- New user dialog (guest) -->
     <div id="uDlg" class="ov" role="dialog" aria-modal="true" aria-labelledby="uT">
         <div class="md">
-            <h2 id="uT">משתמש חדש</h2>
+            <h2 id="uT">משתמש אורח חדש</h2>
             <p>ההתקדמות נשמרת בדפדפן הזה, בנפרד לכל משתמש.</p>
             <input id="uName" maxlength="20" aria-label="שם" placeholder="שם">
             <div class="btns">
@@ -431,27 +455,38 @@
 
     <script>
         const Q = ["qwertyuiop", "asdfghjkl;", "zxcvbnm,."];
+        
+        // מיפוי מקשים פיזיים QWERTY לאותיות עבריות לפי מקלדת עברית תקנית
         const HE = {
-            q: "/", w: "'", e: "ק", r: "ר", t: "א", y: "ט", u: "ו", i: "ן", o: "ם", p: "פ",
+            q: "ק", w: "ר", e: "א", r: "ט", t: "ו", y: "ן", u: "ם", i: "פ", o: "]", p: "[",
             a: "ש", s: "ד", d: "ג", f: "כ", g: "ע", h: "י", j: "ח", k: "ל", l: "ך", ";": "ף",
             z: "ז", x: "ס", c: "ב", v: "ה", b: "נ", n: "מ", m: "צ", ",": "ת", ".": "ץ"
         };
+
+        const EN = {
+            q: "Q", w: "W", e: "E", r: "R", t: "T", y: "Y", u: "U", i: "I", o: "O", p: "P",
+            a: "A", s: "S", d: "D", f: "F", g: "G", h: "H", j: "J", k: "K", l: "L", ";": ";",
+            z: "Z", x: "X", c: "C", v: "V", b: "B", n: "N", m: "M", ",": ",", ".": "."
+        };
+
         const L = ["fj", "dk", "sl", "a;", "gh", "asdfghjkl;", "ru", "ei", "ty", "op", "vm", "c,", "bn", "x.", "z", "ertyuiopasdfghjklzxcvbnm;,."];
         const FN = ["זרת שמאל", "קמיצה שמאל", "אמה שמאל", "מורה שמאל", "מורה ימין", "אמה ימין", "קמיצה ימין", "זרת ימין", "אגודל"];
+        const FE = ["Left pinky", "Left ring", "Left middle", "Left index", "Right index", "Right middle", "Right ring", "Right pinky", "Thumb"];
         const HUE = [335, 22, 48, 140, 172, 205, 255, 290, 215];
         const $ = id => document.getElementById(id);
         const fi = c => c === " " ? 8 : ["qaz", "wsx", "edc", "rfvtgb", "yhnujm", "ik,", "ol.", "p;"].findIndex(s => s.includes(c));
-        const lab = c => c === " " ? "\u00a0" : (/[a-z]/.test(c) ? c.toUpperCase() : c);
+        
+        // מחזיר את האות שצריכה להופיע על המקש לפי שפה נבחרת
+        const lab = c => c === " " ? "\u00a0" : (lang === "he" ? (HE[c] || c) : (EN[c] || c.toUpperCase()));
+        
         let mode = "drill", lang = "he", li = 0, txt = [], pos = 0, errs = 0, hits = 0, t0 = 0, done = false, timer = 0;
+        
+        // ניהול משתמשים (אורח או מייל)
+        const GUEST = "אורח";
+        let user = GUEST;
+        let userType = "guest"; // "guest" | "email"
 
-        function idOf(e) {
-            if (e.code === "Space") return " ";
-            if (e.code === "Semicolon") return ";";
-            if (e.code === "Comma") return ",";
-            if (e.code === "Period") return ".";
-            const m = /^Key([A-Z])$/.exec(e.code);
-            return m ? m[1].toLowerCase() : null;
-        }
+        function uk(s) { return user === GUEST ? s : s + "@" + user; }
 
         function load() {
             try { return JSON.parse(localStorage.getItem(uk("tt-" + lang))) || {}; } catch(e) { return {}; }
@@ -459,6 +494,7 @@
         function save(p) {
             try { localStorage.setItem(uk("tt-" + lang), JSON.stringify(p)); } catch(e) {}
         }
+
         function open(i, p) { return i === 0 || (p[i - 1] || 0) >= 1; }
         function pool(i) { return [...new Set(L.slice(0, i + 1).join(""))]; }
         function gen(i) {
@@ -523,7 +559,7 @@
             $("text").children[pos].classList.add("cur");
             const f = fi(c);
             $("hint").style.setProperty("--h", HUE[f]);
-            $("hint").innerHTML = '<span class="dot"></span>' + (c === " " ? "רווח" : "המקש ") + lab(c) + " · " + FN[f];
+            $("hint").innerHTML = '<span class="dot"></span>' + (c === " " ? tr("רווח") : tr("המקש ") + lab(c)) + " · " + (lang === "he" ? FN[f] : FE[f]);
         }
 
         function stats() {
@@ -539,7 +575,7 @@
             txt = mode === "drill" ? gen(i) : genText();
             pos = 0; errs = 0; hits = 0; t0 = 0; done = false;
             $("res").classList.remove("on");
-            $("newKeys").innerHTML = "מקשים בשיעור " + (i + 1) + ": " + (i === L.length - 1 ? "כל האותיות" : [...L[i]].map(c => '<i style="--h:' + HUE[fi(c)] + '">' + lab(c) + "</i>").join(""));
+            $("newKeys").innerHTML = "מקשים בשיעור " + (i + 1) + ": " + (i === L.length - 1 ? tr("כל האותיות") : [...L[i]].map(c => '<i style="--h:' + HUE[fi(c)] + '">' + lab(c) + "</i>").join(""));
             paint(); focusKey(); stats(); chips(); modeUI();
         }
 
@@ -585,6 +621,7 @@
                 if (e.key === "Escape") {
                     if ($("uDlg").classList.contains("on")) closeU();
                     else if ($("sDlg").classList.contains("on")) closeS();
+                    else if ($("loginDlg").classList.contains("on")) closeLogin();
                     else closeIntro();
                 }
                 return;
@@ -659,6 +696,7 @@
         $("bHome").onclick = openIntro;
         $("iGo").onclick = closeIntro;
 
+        // תוכן מילים ופסקאות
         const REV = Object.fromEntries(Object.entries(HE).filter(([k]) => k !== "q" && k !== "w").map(([k,v]) => [v, k]));
         const W = {
             he: "בית ילד שלום ספר מים לחם גדול קטן יום לילה שמש ירח כוכב חלון דלת שולחן כיסא מחשב מקלדת עבודה חבר משפחה אהבה שמחה דרך עיר ים הר נהר עץ פרח ציפור חתול כלב סוס דג אוכל שתייה בוקר ערב שבוע חודש שנה זמן מקום עולם אדם אישה ילדה מורה תלמיד כיתה מכתב טלפון שעון מפתח נעל כובע מעיל גשם שלג רוח אש אדמה שמיים".split(" "),
@@ -717,25 +755,39 @@
             start(li);
         });
 
-        const GUEST = "אורח", NEEDED = 15;
-        let user = GUEST;
-        try { user = localStorage.getItem("tt-user") || GUEST; } catch(e) {}
-        function uk(s) { return user === GUEST ? s : s + "@" + user; }
+        // ניהול משתמשים - אורח או מייל
+        const NEEDED = 15;
+        let userType = "guest";
+
         function users() { try { return JSON.parse(localStorage.getItem("tt-users")) || []; } catch(e) { return []; } }
-        if (user !== GUEST && !users().includes(user)) user = GUEST;
+        function emailUsers() { try { return JSON.parse(localStorage.getItem("tt-email-users")) || {}; } catch(e) { return {}; } }
 
         function fillUsers() {
-            const s = $("uSel"); s.innerHTML = "";
+            const s = $("uSel"); if(!s) return;
+            s.innerHTML = "";
             [GUEST, ...users()].forEach(n => {
                 const o = document.createElement("option"); o.value = n; o.textContent = n === GUEST ? tr("אורח") : n; s.appendChild(o);
+            });
+            const es = emailUsers();
+            Object.keys(es).forEach(email => {
+                const o = document.createElement("option"); o.value = email; o.textContent = email; s.appendChild(o);
             });
             s.value = user;
         }
 
         function switchUser(n) {
             user = n;
-            try { localStorage.setItem("tt-user", n); } catch(e) {}
+            userType = n === GUEST ? "guest" : (users().includes(n) ? "guest" : "email");
+            try { localStorage.setItem("tt-user", n); localStorage.setItem("tt-user-type", userType); } catch(e) {}
             fillUsers(); setLang(lang);
+            updateLoginUI();
+        }
+
+        function updateLoginUI() {
+            const isGuest = user === GUEST;
+            $("bLogin").style.display = isGuest ? "" : "none";
+            $("bLogout").style.display = isGuest ? "none" : "";
+            $("userDisplay").textContent = isGuest ? "אורח" : user;
         }
 
         function closeU() { $("uDlg").classList.remove("on"); document.body.classList.remove("modal"); }
@@ -758,7 +810,35 @@
             $("mNote").textContent = !w ? tr("מילים נפתחות אחרי שעוברים את שיעורים 1 עד 6, ופסקאות אחרי שיעורים 1 עד 15. נותרו בשיעורים 1 עד 6: ") + a + "." : !t ? tr("פסקאות נפתחות אחרי שעוברים את שיעורים 1 עד 15. נותרו: ") + b + "." : "";
         }
 
-        $("uSel").onchange = () => { switchUser($("uSel").value); $("uSel").blur(); };
+        // התחברות במייל
+        $("bLogin").onclick = () => {
+            $("leMail").value = ""; $("lePass").value = "";
+            $("loginDlg").classList.add("on"); document.body.classList.add("modal"); $("leMail").focus();
+        };
+        $("bLogout").onclick = () => { switchUser(GUEST); };
+        
+        function closeLogin() { $("loginDlg").classList.remove("on"); document.body.classList.remove("modal"); }
+
+        $("leOk").onclick = () => {
+            const email = $("leMail").value.trim().toLowerCase();
+            const pass = $("lePass").value.trim();
+            if (!email || !pass) { alert("נא למלא מייל וסיסמה"); return; }
+            const eu = emailUsers();
+            if (eu[email]) {
+                if (eu[email].pass !== pass) { alert("סיסמה שגויה"); return; }
+            } else {
+                eu[email] = { pass: pass, created: Date.now() };
+                try { localStorage.setItem("tt-email-users", JSON.stringify(eu)); } catch(e) {}
+            }
+            switchUser(email);
+            closeLogin();
+        };
+        $("leCancel").onclick = closeLogin;
+        $("leMail").onkeydown = e => { if (e.key === "Enter") $("leOk").click(); };
+        $("lePass").onkeydown = e => { if (e.key === "Enter") $("leOk").click(); };
+
+        // משתמש אורח חדש (ישן)
+        $("uSel").onchange = () => { if($("uSel")) { switchUser($("uSel").value); $("uSel").blur(); } };
         $("uNew").onclick = () => { $("uName").value = ""; $("uName").style.borderColor = ""; $("uDlg").classList.add("on"); document.body.classList.add("modal"); $("uName").focus(); };
         $("uNo").onclick = closeU;
         $("uName").onkeydown = e => { if (e.key === "Enter") $("uOk").click(); };
@@ -814,7 +894,6 @@
         P.he.push("הספרייה השכונתית פתוחה כל אחר הצהריים ילדים יושבים ליד השולחנות קוראים סיפורים ומציירים בשקט", "כשטועים לא צריך למהר לתקן עוצרים לרגע מחפשים את המקש הנכון וממשיכים באותו קצב עד סוף השורה", "בסוף השבוע נסענו לצפון הדרך עברה בין הרים ירוקים ועצי זית ובשעות הערב ישבנו ליד הכנרת ואכלנו דגים", "המחשב עושה הרבה דברים אבל מי שיודע להקליד מהר ובלי להסתכל חוסך זמן יקר ועובד בנוחות ובביטחון", "עוגה טובה מתחילה במצרכים טריים ביצים קמח סוכר וקצת חמאה מערבבים בסבלנות ומכניסים לתנור חם");
         P.en.push("a good habit starts small. practice for ten minutes every day, and after a few weeks you will notice that your fingers know the way without any help.", "the library was quiet in the afternoon. she picked a book from the shelf, sat by the window, and read until the light turned golden.", "when you make a mistake, do not rush to fix it. slow down, find the right key, and keep your rhythm steady until the end of the line.", "the market opens early in the morning. farmers bring fresh bread, ripe fruit, and bright flowers, and the street fills with voices and music.");
 
-        const FE = ["Left pinky", "Left ring", "Left middle", "Left index", "Right index", "Right middle", "Right ring", "Right pinky", "Thumb"];
         const D = {
             "הקלדה עיוורת": "Touch typing",
             "הקלידו בלי להסתכל על המקלדת. לכל אצבע יש צבע משלה.": "Type without looking at the keyboard. Every finger has its own shade.",
@@ -871,9 +950,15 @@
             " השיא שלכם: ": " Your best: ",
             " מילים בדקה.": " words per minute.",
             "מילים נפתחות אחרי שעוברים את שיעורים 1 עד 6, ופסקאות אחרי שיעורים 1 עד 15. נותרו בשיעורים 1 עד 6: ": "Words unlock after lessons 1 to 6, and paragraphs after lessons 1 to 15. Remaining in lessons 1 to 6: ",
-            "פסקאות נפתחות אחרי שעוברים את שיעורים 1 עד 15. נותרו: ": "Paragraphs unlock after lessons 1 to 15. Remaining: "
+            "פסקאות נפתחות אחרי שעוברים את שיעורים 1 עד 15. נותרו: ": "Paragraphs unlock after lessons 1 to 15. Remaining: ",
+            "התחברות במייל": "Login with email",
+            "התנתקות": "Logout",
+            "כתובת מייל": "Email address",
+            "סיסמה": "Password",
+            "התחברות / הרשמה": "Login / Register",
+            "נא למלא מייל וסיסמה": "Please fill email and password",
+            "סיסמה שגויה": "Wrong password"
         };
-        D["נפתח אחרי שיעור "] = "Unlocks after lesson ";
         const tr = s => lang === "en" && D[s] ? D[s] : s;
 
         const orig = new Map();
@@ -889,8 +974,8 @@
             document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
             document.documentElement.lang = lang;
             document.title = tr("הקלדה עיוורת");
-            $("uName").placeholder = tr("שם");
-            fillUsers();
+            if($("uName")) $("uName").placeholder = tr("שם");
+            fillUsers(); updateLoginUI();
         }
 
         function passed(n) { const p = load(); for (let i = 0; i < n; i++) if (!(p[i] >= 1)) return false; return true; }
@@ -901,11 +986,30 @@
         }
         function hi() { const p = load(); let k = 0; while (k < L.length && (p[k] || 0) >= 1) k++; return Math.min(Math.max(k - 1, 0), L.length - 1); }
 
-        fillUsers();
-        setLang("he");
-        let seen = null;
-        try { seen = localStorage.getItem("tt-intro"); } catch(e) {}
-        if (!seen) openIntro();
+        function idOf(e) {
+            if (e.code === "Space") return " ";
+            if (e.code === "Semicolon") return ";";
+            if (e.code === "Comma") return ",";
+            if (e.code === "Period") return ".";
+            const m = /^Key([A-Z])$/.exec(e.code);
+            return m ? m[1].toLowerCase() : null;
+        }
+
+        // אתחול
+        function init() {
+            try {
+                user = localStorage.getItem("tt-user") || GUEST;
+                userType = localStorage.getItem("tt-user-type") || "guest";
+                if (!users().includes(user) && user !== GUEST && !emailUsers()[user]) user = GUEST;
+            } catch(e) {}
+            fillUsers();
+            setLang("he");
+            let seen = null;
+            try { seen = localStorage.getItem("tt-intro"); } catch(e) {}
+            if (!seen) openIntro();
+            updateLoginUI();
+        }
+        init();
     </script>
 </body>
 </html>
