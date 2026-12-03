@@ -564,11 +564,13 @@
             lang = l;
             $("bHe").setAttribute("aria-pressed", l === "he");
             $("bEn").setAttribute("aria-pressed", l === "en");
+            document.title = l === "he" ? "הקלדה עיוורת" : "הקלדה עיוורת";
             buildKb();
             $("bHome").textContent = l === "he" ? "עמידת מוצא" : "Home position";
             const p = load();
             let i = 0;
-            while (i < L.length - 1 && (p[i] || 0) >= 1) i++;
+            while (i < L.length - 1 && (p[i] || 0) >= 1)
+                i++;
             start(i);
             xl();
         }
